@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Coach Board</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+:root{
+  --a:#3b82f6; --b:#ef4444;
+  --bg:#0a0c10; --s1:#13161c; --s2:#1c2028; --s3:#252a35;
+  --bd:rgba(255,255,255,0.07); --tx:#f0f4ff; --mu:#7a8499; --ac:#22c55e;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;user-select:none;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+#hdr{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:var(--s1);border-bottom:1px solid var(--bd);height:46px;}
+#hdr-l{display:flex;align-items:center;gap:10px;}
+#logo{width:26px;height:26px;background:var(--ac);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+#app-title{font-size:13px;font-weight:800;letter-spacing:-.3px;}
+#app-sub{font-size:9px;color:var(--mu);}
+#rec-ind{display:none;align-items:center;gap:5px;font-size:10px;color:#ef4444;font-weight:700;}
+#rec-dot{width:7px;height:7px;border-radius:50%;background:#ef4444;animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.15;}}
+
+/* ── TOOLBAR ── */
+#toolbar{flex-shrink:0;display:flex;align-items:center;gap:5px;padding:5px 14px;background:var(--s1);border-bottom:1px solid var(--bd);height:42px;overflow-x:auto;}
+.sep{width:1px;height:18px;background:var(--bd);flex-shrink:0;margin:0 3px;}
+.chip{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid var(--bd);background:var(--s2);color:var(--mu);font-family:inherit;white-space:nowrap;transition:all .15s;}
+.chip:hover{color:var(--tx);}
+.chip.m-active{background:rgba(245,158,11,.12);border-color:#f59e0b;color:#f59e0b;}
+.chip.r-active{background:rgba(239,68,68,.12);border-color:#ef4444;color:#ef4444;}
+.chip.s-active{background:rgba(34,197,94,.1);border-color:var(--ac);color:var(--ac);}
+.ibtn{width:27px;height:27px;border-radius:6px;border:1px solid var(--bd);background:var(--s2);color:var(--mu);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;font-family:inherit;transition:all .15s;}
+.ibtn:hover{color:var(--tx);border-color:rgba(255,255,255,.15);}
+.gbtn{padding:4px 11px;border-radius:6px;border:1px solid var(--bd);background:var(--s2);color:var(--tx);font-size:10px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s;}
+.gbtn:hover{background:var(--s3);}
+.gbtn.g{border-color:var(--ac);color:var(--ac);}
+.gbtn.r{border-color:#ef4444;color:#ef4444;}
+#snav{display:flex;align-items:center;gap:4px;flex:1;overflow-x:auto;min-width:0;}
+
+.sb{flex-shrink:0;display:flex;align-items:center;gap:3px;padding:2px 4px 2px 9px;border-radius:20px;border:1px solid var(--bd);background:var(--s2);color:var(--mu);font-size:10px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;}
+.sb-label{pointer-events:none;}
+.sb-del{width:14px;height:14px;border-radius:50%;background:rgba(239,68,68,0);border:none;color:transparent;cursor:pointer;font-size:9px;display:flex;align-items:center;justify-content:center;line-height:1;padding:0;transition:all .15s;font-family:inherit;}
+.sb:hover .sb-del{background:rgba(239,68,68,.2);color:#ef4444;}
+.sb-del:hover{background:#ef4444!important;color:white!important;}
+
+.sb:hover{color:var(--tx);}
+.sb.s-active{border-color:var(--ac);color:var(--ac);background:rgba(34,197,94,.08);}
+
+/* ── LAYOUT: field fills remaining space ── */
+#main{flex:1;position:relative;display:flex;min-height:0;overflow:hidden;}
+
+/* ── FIELD ── */
+#field-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:10px;min-height:0;overflow:hidden;}
+#fsw{position:relative;height:100%;aspect-ratio:105/68;max-width:100%;}
+#pitch{width:100%;height:100%;display:block;border-radius:10px;}
+#draw-svg{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;pointer-events:none;}
+#players-layer{position:absolute;inset:0;}
+#fsw.m-pass,#fsw.m-run{cursor:crosshair;}
+
+/* ── PLAYER ── */
+.player{position:absolute;transform:translate(-50%,-50%);cursor:grab;display:flex;flex-direction:column;align-items:center;gap:2px;z-index:10;touch-action:none;}
+.player:active{cursor:grabbing;z-index:20;}
+.pring{width:38px;height:38px;border-radius:50%;border:2.5px solid rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:white;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.6);}
+.pname{font-size:9px;color:white;font-weight:600;text-shadow:0 1px 4px #000;white-space:nowrap;max-width:60px;overflow:hidden;text-overflow:ellipsis;background:rgba(0,0,0,.6);padding:1px 5px;border-radius:3px;}
+.rdot{position:absolute;top:-5px;right:-5px;width:15px;height:15px;border-radius:50%;background:#ef4444;color:white;border:none;font-size:9px;cursor:pointer;display:none;align-items:center;justify-content:center;line-height:1;padding:0;}
+.player:hover .rdot{display:flex;}
+
+/* ── BALL ── */
+#ball{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;cursor:grab;z-index:15;touch-action:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));}
+#ball:active{cursor:grabbing;}
+
+/* ── DRAW HINT ── */
+#draw-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#f59e0b;font-size:11px;font-weight:600;padding:4px 14px;border-radius:20px;pointer-events:none;display:none;white-space:nowrap;z-index:30;}
+#mode-legend{position:absolute;bottom:12px;left:12px;display:flex;gap:5px;pointer-events:none;}
+.leg{display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:20px;color:white;font-size:9px;}
+.leg-l{width:14px;height:2px;border-radius:2px;}
+
+/* ── SQUAD SIDEBAR ── */
+#squad-sidebar{
+  position:absolute;left:0;top:0;bottom:0;
+  width:230px;background:var(--s1);
+  border-right:1px solid var(--bd);
+  display:flex;flex-direction:column;
+  z-index:40;
+  transform:translateX(-230px);
+  transition:transform .25s cubic-bezier(.4,0,.2,1);
+  box-shadow:4px 0 24px rgba(0,0,0,.5);
+}
+#squad-sidebar.open{transform:translateX(0);}
+#squad-toggle{
+  position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:20px;height:52px;
+  background:var(--s1);border:1px solid var(--bd);border-left:none;
+  border-radius:0 8px 8px 0;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:10px;color:var(--mu);z-index:41;
+  box-shadow:2px 0 8px rgba(0,0,0,.4);
+  transition:left .25s cubic-bezier(.4,0,.2,1);
+}
+#squad-sidebar.open + #squad-toggle,
+#squad-toggle.open{left:230px;}
+.squad-header{padding:10px 12px;border-bottom:1px solid var(--bd);flex-shrink:0;}
+.squad-header-title{font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.6px;}
+.cat-section{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);flex-shrink:0;}
+.cat-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;cursor:pointer;}
+.cat-head:hover{background:rgba(255,255,255,.03);}
+.cat-name{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.cat-head-right{display:flex;align-items:center;gap:5px;}
+.ttog{display:flex;gap:2px;}
+.tt{padding:2px 7px;border-radius:4px;border:1px solid var(--bd);font-size:9px;font-weight:700;cursor:pointer;background:var(--s2);color:var(--mu);font-family:inherit;transition:all .12s;}
+.tt.ta{background:rgba(59,130,246,.15);border-color:var(--a);color:var(--a);}
+.tt.tb{background:rgba(239,68,68,.15);border-color:var(--b);color:var(--b);}
+.cat-add-btn{background:none;border:none;color:var(--mu);cursor:pointer;font-size:16px;line-height:1;padding:0 2px;font-family:inherit;}
+.cat-add-btn:hover{color:var(--ac);}
+.cat-players{overflow-y:auto;max-height:100px;padding:2px 8px 4px;}
+.cat-players::-webkit-scrollbar{width:2px;}
+.cat-players::-webkit-scrollbar-thumb{background:var(--bd);border-radius:2px;}
+.pchip{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:6px;background:var(--s2);border:1px solid var(--bd);font-size:10px;cursor:pointer;margin-bottom:3px;transition:all .12s;}
+.pchip:hover{border-color:rgba(255,255,255,.15);}
+.pchip.on-a{border-color:var(--a);background:rgba(59,130,246,.08);}
+.pchip.on-b{border-color:var(--b);background:rgba(239,68,68,.08);}
+.pc-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.pc-name{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pc-lbl{width:38px;font-size:9px;padding:1px 4px;border-radius:4px;border:1px solid var(--bd);background:var(--s3);color:var(--tx);font-family:inherit;outline:none;text-align:center;flex-shrink:0;}
+.pc-lbl:focus{border-color:rgba(59,130,246,.5);}
+.pc-del{background:none;border:none;color:transparent;cursor:pointer;font-size:11px;padding:0;line-height:1;flex-shrink:0;}
+.pchip:hover .pc-del{color:var(--mu);}
+.pc-del:hover{color:#ef4444!important;}
+.cat-add-form{display:none;flex-direction:column;gap:3px;padding:4px 8px 6px;border-top:1px solid var(--bd);}
+.cat-add-form.visible{display:flex;}
+.cinp{font-size:10px;padding:4px 8px;background:var(--s3);color:var(--tx);border:1px solid var(--bd);border-radius:6px;outline:none;font-family:inherit;width:100%;}
+.cinp:focus{border-color:rgba(34,197,94,.4);}
+.cinp-row{display:flex;gap:4px;}
+.cconfirm{padding:4px 10px;border-radius:6px;background:var(--ac);color:#0a0c10;font-size:10px;font-weight:700;border:none;cursor:pointer;font-family:inherit;flex-shrink:0;}
+
+/* ── BENCH ── */
+#bench{
+  flex-shrink:0;
+  background:var(--s1);border-top:1px solid var(--bd);
+  display:flex;align-items:stretch;
+  height:44px;transition:height .2s ease;
+}
+#bench.expanded{height:82px;}
+#bench-tab{
+  flex-shrink:0;width:30px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;
+  cursor:pointer;border-right:1px solid var(--bd);
+  background:none;border-top:none;border-bottom:none;border-left:none;
+  color:var(--mu);font-family:inherit;padding:0;
+}
+#bench-tab:hover{color:var(--tx);}
+#bench-arrow{font-size:12px;}
+#bench-cnt{font-size:9px;font-weight:700;color:var(--a);}
+#bench-body{flex:1;display:flex;flex-direction:column;padding:5px 12px;gap:4px;min-width:0;overflow:hidden;}
+#bench-title{font-size:9px;font-weight:700;color:var(--a);text-transform:uppercase;letter-spacing:.5px;flex-shrink:0;}
+#bench-list{display:flex;gap:5px;overflow-x:auto;align-items:center;flex:1;}
+#bench-list::-webkit-scrollbar{height:2px;}
+#bench-list::-webkit-scrollbar-thumb{background:var(--bd);}
+.bchip{flex-shrink:0;display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);font-size:10px;font-weight:500;cursor:pointer;color:var(--tx);transition:all .12s;}
+.bchip:hover{background:rgba(59,130,246,.16);border-color:var(--a);}
+.bchip-dot{width:7px;height:7px;border-radius:50%;background:var(--a);flex-shrink:0;}
+.bench-empty{font-size:10px;color:var(--mu);font-style:italic;}
+
+.sb-name-inp{
+  font-size:10px;font-weight:600;font-family:inherit;
+  background:none;border:none;outline:none;
+  color:inherit;width:70px;cursor:text;
+  border-bottom:1px solid transparent;
+  transition:border-color .15s;padding:0 2px;
+}
+.sb-name-inp:hover{border-bottom-color:rgba(255,255,255,.2);}
+.sb-name-inp:focus{border-bottom-color:var(--ac);}
+.sb-load{background:none;border:none;color:inherit;cursor:pointer;font-size:9px;padding:0 2px;font-family:inherit;opacity:.6;}
+.sb-load:hover{opacity:1;}
+
+/* ── ANIMATIONS ── */
+.player{transition:none;}
+.player.animating{transition:left .5s cubic-bezier(.4,0,.2,1),top .5s cubic-bezier(.4,0,.2,1);}
+#draw-svg{transition:opacity .4s ease;}
+#draw-svg.fade{opacity:0;}
+#fsw{transition:transform .3s ease;}
+
+/* ── LINE STYLE PICKER ── */
+#line-picker{display:flex;align-items:center;gap:4px;padding:3px 6px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;}
+#line-picker label{font-size:9px;color:var(--mu);white-space:nowrap;}
+.lswatch{width:32px;height:18px;border-radius:4px;cursor:pointer;border:1.5px solid transparent;display:flex;align-items:center;justify-content:center;transition:border-color .12s;}
+.lswatch.active{border-color:white;}
+.lswatch svg{pointer-events:none;}
+
+/* ── MINIMAP ── */
+#minimap{
+  position:absolute;bottom:14px;right:14px;
+  width:120px;height:78px;
+  background:rgba(30,40,30,.85);
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:6px;overflow:hidden;
+  pointer-events:none;z-index:20;
+  backdrop-filter:blur(4px);
+}
+#minimap-canvas{width:100%;height:100%;display:block;}
+#minimap-toggle{position:absolute;bottom:96px;right:14px;z-index:21;font-size:9px;}
+
+/* ── RENAME OVERLAY ── */
+#rename-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center;}
+#rename-overlay.open{display:flex;}
+#rename-box{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;width:240px;}
+#rename-box h4{font-size:12px;font-weight:700;}
+#rename-inp{font-size:12px;padding:7px 10px;background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:7px;outline:none;font-family:inherit;width:100%;}
+#rename-inp:focus{border-color:rgba(59,130,246,.5);}
+#rename-btns{display:flex;gap:6px;justify-content:flex-end;}
+.rbtn{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;border:1px solid var(--bd);background:var(--s2);color:var(--tx);}
+.rbtn.primary{background:var(--a);color:white;border-color:var(--a);}
+
+/* ── MOBILE & TABLET ── */
+@media (max-width: 768px) {
+  #toolbar{height:auto;flex-wrap:wrap;padding:5px 10px;gap:4px;}
+  #snav{max-width:100%;overflow-x:auto;}
+  #line-picker{display:none;} /* hide on mobile – too small */
+  .sep{display:none;}
+
+  /* Bigger touch targets */
+  .chip{padding:5px 12px;font-size:11px;}
+  .ibtn{width:34px;height:34px;font-size:15px;}
+  .gbtn{padding:6px 13px;font-size:11px;}
+
+  /* Sidebar full height, wider on tablet */
+  #squad-sidebar{width:260px;transform:translateX(-260px);}
+  #squad-sidebar.open{transform:translateX(0);}
+  #squad-toggle{left:0;}
+  #squad-toggle.open{left:260px;}
+  #squad-sidebar.open + #squad-toggle{left:260px;}
+
+  /* Bigger player rings */
+  .pring{width:44px;height:44px;font-size:13px;}
+  .pname{font-size:10px;max-width:64px;}
+  .rdot{width:18px;height:18px;font-size:11px;top:-6px;right:-6px;}
+
+  /* Bigger ball */
+  #ball{width:32px;height:32px;}
+
+  /* Field padding tighter */
+  #field-wrap{padding:6px;}
+
+  /* Scene buttons bigger */
+  .sb{padding:4px 6px 4px 10px;}
+  .sb-name-inp{width:80px;font-size:11px;}
+
+  /* Bench bigger */
+  #bench{height:52px;}
+  #bench.expanded{height:96px;}
+  #bench-tab{width:36px;}
+  .bchip{padding:5px 11px;font-size:11px;}
+
+  /* Cat chips bigger */
+  .pchip{padding:6px 8px;}
+  .pc-lbl{width:44px;font-size:10px;}
+  .tt{padding:3px 8px;font-size:10px;}
+  .cat-add-btn{font-size:18px;}
+  .cinp{font-size:11px;padding:5px 9px;}
+}
+
+/* Tablet landscape – show line picker */
+@media (min-width:600px) and (max-width:1024px){
+  #line-picker{display:flex;}
+}
+
+/* Phone portrait – field goes vertical */
+@media (max-width:480px){
+  #fsw{aspect-ratio:68/105 !important;height:auto;width:100%;}
+  #field-wrap{padding:4px;}
+  #hdr{height:42px;}
+  #app-sub{display:none;}
+  #toolbar{gap:3px;}
+}
+
+/* Touch: no hover-only UI, show rdot always on mobile */
+@media (hover:none){
+  .rdot{display:flex !important;}
+  .rdot{width:16px;height:16px;top:-4px;right:-4px;}
+  .pc-del{color:var(--mu) !important;}
+  .sb-del{color:#ef4444 !important;background:rgba(239,68,68,.15) !important;}
+}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div id="hdr-l">
+    <div id="logo">⚽</div>
+    <div><div id="app-title">Coach Board</div><div id="app-sub">Taktiktafel</div></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div id="rec-ind"><div id="rec-dot"></div>REC</div>
+    <div style="font-size:10px;color:var(--ac);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);border-radius:20px;padding:2px 10px;">Autosave</div>
+  </div>
+</div>
+
+<div id="toolbar">
+  <span style="font-size:9px;color:var(--mu);white-space:nowrap">Zeichnen:</span>
+  <button class="chip m-active" id="mode-move" onclick="setMode('move')">✋ Bewegen</button>
+  <button class="chip" id="mode-pass" onclick="setMode('pass')">⚽ Pass</button>
+  <button class="chip" id="mode-run" onclick="setMode('run')">🏃 Laufweg</button>
+  <button class="ibtn" onclick="undoLine()" title="Rückgängig">↩</button>
+  <button class="ibtn" onclick="clearLines()" title="Linien löschen">🧹</button>
+  <div class="sep"></div>
+  <span style="font-size:9px;color:var(--mu);white-space:nowrap">Szenen:</span>
+  <button class="ibtn" onclick="prevScene()">◀</button>
+  <div id="snav"><span style="font-size:9px;color:var(--mu);">Keine Szenen</span></div>
+  <button class="ibtn" onclick="nextScene()">▶</button>
+  <button class="gbtn g" onclick="saveScene()">📷 Szene</button>
+  <button class="ibtn" onclick="playAll()" title="Alle abspielen">▶▶</button>
+  <button class="gbtn r" onclick="clearScenes()">🗑</button>
+  <div class="sep"></div>
+  <button class="chip" id="rec-btn" onclick="toggleRec()">⏺ Aufnahme</button>
+  <div class="sep"></div>
+  <button class="ibtn" onclick="resetPos()" title="Positionen zurücksetzen">↺</button>
+  <button class="ibtn" onclick="clearField()" title="Feld leeren">⬜</button>
+  <div class="sep"></div>
+  <button class="ibtn" onclick="toggleOrientation()" title="Hoch-/Querformat">⇄</button>
+  <button class="ibtn" onclick="toggleMinimap()" title="Minimap">🗺</button>
+  <div class="sep"></div>
+  <div id="line-picker">
+    <label>Pass:</label>
+    <div class="lswatch active" id="ps-solid" onclick="setPassStyle('solid')" title="Durchgehend">
+      <svg width="28" height="10"><line x1="2" y1="5" x2="26" y2="5" stroke="#facc15" stroke-width="2" marker-end="url(#tp)"/><defs><marker id="tp" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L0,4 L4,2z" fill="#facc15"/></marker></defs></svg>
+    </div>
+    <div class="lswatch" id="ps-dashed" onclick="setPassStyle('dashed')" title="Gestrichelt">
+      <svg width="28" height="10"><line x1="2" y1="5" x2="26" y2="5" stroke="#facc15" stroke-width="2" stroke-dasharray="4,2"/></svg>
+    </div>
+    <label style="margin-left:4px">Lauf:</label>
+    <div class="lswatch" id="rs-dashed" onclick="setRunStyle('dashed')" title="Gestrichelt">
+      <svg width="28" height="10"><line x1="2" y1="5" x2="26" y2="5" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,2"/></svg>
+    </div>
+    <div class="lswatch active" id="rs-wavy" onclick="setRunStyle('wavy')" title="Gewellt">
+      <svg width="28" height="10"><path d="M2,5 Q7,1 12,5 Q17,9 22,5 Q24,3 26,4" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>
+    </div>
+    <div class="lswatch" id="rs-solid" onclick="setRunStyle('solid')" title="Durchgehend">
+      <svg width="28" height="10"><line x1="2" y1="5" x2="26" y2="5" stroke="#38bdf8" stroke-width="2" marker-end="url(#tr)"/><defs><marker id="tr" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L0,4 L4,2z" fill="#38bdf8"/></marker></defs></svg>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+
+  <!-- SQUAD SIDEBAR -->
+  <div id="squad-sidebar">
+    <div class="squad-header">
+      <div class="squad-header-title">Kader</div>
+    </div>
+
+    <!-- TW -->
+    <div class="cat-section">
+      <div class="cat-head" onclick="toggleCat('tw')">
+        <span class="cat-name" style="color:#94a3b8">🧤 Torwart</span>
+        <div class="cat-head-right" onclick="e=>e.stopPropagation()">
+          <div class="ttog" id="tog-tw">
+            <button class="tt ta" onclick="selTeam(event,'tw','a')">A</button>
+            <button class="tt" onclick="selTeam(event,'tw','b')">B</button>
+          </div>
+          <button class="cat-add-btn" onclick="toggleForm(event,'tw')">+</button>
+        </div>
+      </div>
+      <div class="cat-players" id="pl-tw"></div>
+      <div class="cat-add-form" id="form-tw">
+        <input class="cinp" id="inp-tw" placeholder="Name..." maxlength="20" onkeydown="formKey(event,'tw')">
+        <div class="cinp-row">
+          <input class="cinp" id="lbl-tw" placeholder="Kürzel im Kreis (z.B. TW)" maxlength="4" style="text-align:center;">
+          <button class="cconfirm" onclick="addPlayer('tw')">✓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEF -->
+    <div class="cat-section">
+      <div class="cat-head" onclick="toggleCat('def')">
+        <span class="cat-name" style="color:#ef4444">🛡 Defensiv</span>
+        <div class="cat-head-right">
+          <div class="ttog" id="tog-def">
+            <button class="tt ta" onclick="selTeam(event,'def','a')">A</button>
+            <button class="tt" onclick="selTeam(event,'def','b')">B</button>
+          </div>
+          <button class="cat-add-btn" onclick="toggleForm(event,'def')">+</button>
+        </div>
+      </div>
+      <div class="cat-players" id="pl-def"></div>
+      <div class="cat-add-form" id="form-def">
+        <input class="cinp" id="inp-def" placeholder="Name..." maxlength="20" onkeydown="formKey(event,'def')">
+        <div class="cinp-row">
+          <input class="cinp" id="lbl-def" placeholder="Kürzel im Kreis (z.B. IV)" maxlength="4" style="text-align:center;">
+          <button class="cconfirm" onclick="addPlayer('def')">✓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MID -->
+    <div class="cat-section">
+      <div class="cat-head" onclick="toggleCat('mid')">
+        <span class="cat-name" style="color:#f59e0b">⚙ Mittelfeld</span>
+        <div class="cat-head-right">
+          <div class="ttog" id="tog-mid">
+            <button class="tt ta" onclick="selTeam(event,'mid','a')">A</button>
+            <button class="tt" onclick="selTeam(event,'mid','b')">B</button>
+          </div>
+          <button class="cat-add-btn" onclick="toggleForm(event,'mid')">+</button>
+        </div>
+      </div>
+      <div class="cat-players" id="pl-mid"></div>
+      <div class="cat-add-form" id="form-mid">
+        <input class="cinp" id="inp-mid" placeholder="Name..." maxlength="20" onkeydown="formKey(event,'mid')">
+        <div class="cinp-row">
+          <input class="cinp" id="lbl-mid" placeholder="Kürzel im Kreis (z.B. 6)" maxlength="4" style="text-align:center;">
+          <button class="cconfirm" onclick="addPlayer('mid')">✓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OFF -->
+    <div class="cat-section">
+      <div class="cat-head" onclick="toggleCat('off')">
+        <span class="cat-name" style="color:#22c55e">⚡ Offensiv</span>
+        <div class="cat-head-right">
+          <div class="ttog" id="tog-off">
+            <button class="tt ta" onclick="selTeam(event,'off','a')">A</button>
+            <button class="tt" onclick="selTeam(event,'off','b')">B</button>
+          </div>
+          <button class="cat-add-btn" onclick="toggleForm(event,'off')">+</button>
+        </div>
+      </div>
+      <div class="cat-players" id="pl-off"></div>
+      <div class="cat-add-form" id="form-off">
+        <input class="cinp" id="inp-off" placeholder="Name..." maxlength="20" onkeydown="formKey(event,'off')">
+        <div class="cinp-row">
+          <input class="cinp" id="lbl-off" placeholder="Kürzel im Kreis (z.B. ST)" maxlength="4" style="text-align:center;">
+          <button class="cconfirm" onclick="addPlayer('off')">✓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR TOGGLE TAB -->
+  <div id="squad-toggle" onclick="toggleSidebar()">▶</div>
+
+  <!-- FIELD -->
+  <div id="field-wrap">
+    <div id="fsw">
+      <svg id="pitch" viewBox="0 0 1050 680" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <rect width="1050" height="680" fill="#2a6035"/>
+        <rect x="0" width="105" height="680" fill="#255530"/>
+        <rect x="210" width="105" height="680" fill="#255530"/>
+        <rect x="420" width="105" height="680" fill="#255530"/>
+        <rect x="630" width="105" height="680" fill="#255530"/>
+        <rect x="840" width="105" height="680" fill="#255530"/>
+        <rect x="25" y="25" width="1000" height="630" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3"/>
+        <line x1="525" y1="25" x2="525" y2="655" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <circle cx="525" cy="340" r="91" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <circle cx="525" cy="340" r="5" fill="rgba(255,255,255,.85)"/>
+        <rect x="25" y="168" width="150" height="344" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <rect x="25" y="264" width="56" height="152" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <circle cx="146" cy="340" r="5" fill="rgba(255,255,255,.85)"/>
+        <path d="M175 248 A91 91 0 0 0 175 432" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <rect x="0" y="288" width="27" height="104" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <rect x="875" y="168" width="150" height="344" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <rect x="969" y="264" width="56" height="152" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <circle cx="904" cy="340" r="5" fill="rgba(255,255,255,.85)"/>
+        <path d="M875 248 A91 91 0 0 1 875 432" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <rect x="1023" y="288" width="27" height="104" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <path d="M25 53 A25 25 0 0 1 53 25" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <path d="M997 25 A25 25 0 0 1 1025 53" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <path d="M1025 627 A25 25 0 0 1 997 655" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+        <path d="M53 655 A25 25 0 0 1 25 627" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+      </svg>
+
+      <svg id="draw-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <marker id="ap" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5z" fill="#facc15"/>
+          </marker>
+          <marker id="ar" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5z" fill="#38bdf8"/>
+          </marker>
+        </defs>
+        <g id="lines-g"></g>
+        <line id="prev-ln" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,.4)" stroke-width=".5" stroke-dasharray="2,1" display="none"/>
+        <circle id="start-dot" cx="0" cy="0" r="1.2" fill="#f59e0b" display="none"/>
+      </svg>
+
+      <!-- Ball -->
+      <div id="ball">
+        <svg viewBox="0 0 26 26" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="13" cy="13" r="12.5" fill="white" stroke="#ddd" stroke-width=".5"/>
+          <circle cx="13" cy="13" r="12.5" fill="none" stroke="#333" stroke-width=".8"/>
+          <path d="M13,1.5 L8,6 L3,6 L1.5,11 L5,15.5 L3.5,21 L8.5,23.5 L13,21.5 L17.5,23.5 L22.5,21 L21,15.5 L24.5,11 L23,6 L18,6 Z" fill="none" stroke="#222" stroke-width=".8"/>
+          <polygon points="13,6 16,9 15,12.5 13,13.5 11,12.5 10,9" fill="#222" opacity="0.13"/>
+          <polygon points="4.5,20.5 7.5,18 10.5,20 9.5,23.5" fill="#222" opacity="0.1"/>
+          <polygon points="21.5,20.5 18.5,18 15.5,20 16.5,23.5" fill="#222" opacity="0.1"/>
+        </svg>
+      </div>
+
+      <div id="players-layer"></div>
+      <div id="draw-hint"></div>
+
+      <div id="mode-legend">
+        <div class="leg"><div class="leg-l" style="background:#facc15"></div>Pass</div>
+        <div class="leg"><div class="leg-l" style="background:#38bdf8"></div>Laufweg</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end #main -->
+
+  <div id="bench">
+    <button id="bench-tab" onclick="toggleBench()">
+      <span id="bench-arrow">⬆</span>
+      <span style="writing-mode:vertical-rl;font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--mu)">Bank</span>
+      <span id="bench-cnt"></span>
+    </button>
+    <div id="bench-body">
+      <div id="bench-title">🔵 Auswechselbank – Team A</div>
+      <div id="bench-list"><span class="bench-empty">Alle Spieler sind auf dem Feld</span></div>
+    </div>
+  </div>
+
+
+
+<!-- MOBILE BOTTOM BAR -->
+<div id="mobile-bar" style="display:none;flex-shrink:0;background:var(--s1);border-top:1px solid var(--bd);padding:6px 12px;gap:8px;justify-content:space-around;align-items:center;">
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="setMode('move')" id="mb-move">✋</button>
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="setMode('pass')" id="mb-pass">⚽</button>
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="setMode('run')" id="mb-run">🏃</button>
+  <div style="width:1px;height:24px;background:var(--bd)"></div>
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="saveScene()">📷</button>
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="undoLine()">↩</button>
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="clearLines()">🧹</button>
+  <div style="width:1px;height:24px;background:var(--bd)"></div>
+  <button class="ibtn" style="width:38px;height:38px;font-size:16px;" onclick="toggleSidebar()">👥</button>
+</div>
+
+<!-- RENAME OVERLAY -->
+<div id="rename-overlay">
+  <div id="rename-box">
+    <h4>Spieler umbenennen</h4>
+    <input id="rename-inp" placeholder="Neuer Name..." maxlength="20" onkeydown="if(event.key==='Enter')confirmRename();if(event.key==='Escape')closeRename();">
+    <div id="rename-btns">
+      <button class="rbtn" onclick="closeRename()">Abbrechen</button>
+      <button class="rbtn primary" onclick="confirmRename()">Speichern</button>
+    </div>
+  </div>
+</div>
+<script>
+const COLORS={a:'#3b82f6',b:'#ef4444'};
+const CATS=['tw','def','mid','off'];
+const DEF_XY={
+  tw: {a:[5,50],  b:[95,50]},
+  def:{a:[22,50], b:[78,50]},
+  mid:{a:[42,50], b:[58,50]},
+  off:{a:[65,50], b:[35,50]}
+};
+
+// State
+let roster={tw:[],def:[],mid:[],off:[]};   // [{name,team,label}]
+let catTeam={tw:'a',def:'a',mid:'a',off:'a'};
+let fieldPlayers=[];  // [{id,name,cat,team,label,x,y}]
+let idCtr=0;
+let drawMode='move', lines=[], drawStart=null;
+let scenes=[], activeScene=-1;
+let recording=false, recInterval=null, recFrames=[];
+let sidebarOpen=false;
+
+const layer=document.getElementById('players-layer');
+const linesG=document.getElementById('lines-g');
+const prevLn=document.getElementById('prev-ln');
+const startDot=document.getElementById('start-dot');
+const drawHint=document.getElementById('draw-hint');
+const fsw=document.getElementById('fsw');
+const drawSvg=document.getElementById('draw-svg');
+
+// ── PERSIST ───────────────────────────────────────
+function save(){
+  localStorage.setItem('cb10_r',JSON.stringify(roster));
+  localStorage.setItem('cb10_f',JSON.stringify(fieldPlayers));
+  localStorage.setItem('cb10_id',String(idCtr));
+  localStorage.setItem('cb10_l',JSON.stringify(lines));
+}
+function loadData(){
+  try{
+    const r=localStorage.getItem('cb10_r'),f=localStorage.getItem('cb10_f'),
+          i=localStorage.getItem('cb10_id'),l=localStorage.getItem('cb10_l'),
+          sc=localStorage.getItem('cb10_scenes'),sa=localStorage.getItem('cb10_activeScene');
+    if(r)roster=JSON.parse(r);
+    if(f)fieldPlayers=JSON.parse(f);
+    if(i)idCtr=parseInt(i)||0;
+    if(l)lines=JSON.parse(l);
+    if(sc)scenes=JSON.parse(sc);
+    if(sa)activeScene=parseInt(sa)||0;
+  }catch(e){}
+  CATS.forEach(c=>renderCat(c));
+  fieldPlayers.forEach(p=>renderPlayerEl(p));
+  redrawLines();
+  renderBench();
+}
+
+// ── SIDEBAR ───────────────────────────────────────
+function toggleSidebar(){
+  sidebarOpen=!sidebarOpen;
+  document.getElementById('squad-sidebar').classList.toggle('open',sidebarOpen);
+  const tog=document.getElementById('squad-toggle');
+  tog.classList.toggle('open',sidebarOpen);
+  tog.style.left=sidebarOpen?'230px':'0';
+  tog.textContent=sidebarOpen?'◀':'▶';
+}
+
+function toggleCat(cat){/* optional collapse – skip for now */}
+
+function toggleForm(e,cat){
+  e.stopPropagation();
+  const form=document.getElementById('form-'+cat);
+  const visible=form.classList.contains('visible');
+  // Close all
+  CATS.forEach(c=>document.getElementById('form-'+c).classList.remove('visible'));
+  if(!visible){form.classList.add('visible');document.getElementById('inp-'+cat).focus();}
+}
+
+function formKey(e,cat){
+  if(e.key==='Enter'){
+    const lbl=document.getElementById('lbl-'+cat);
+    if(document.activeElement===document.getElementById('inp-'+cat)&&lbl){
+      lbl.focus();
+    } else {
+      addPlayer(cat);
+    }
+  }
+  if(e.key==='Escape')document.getElementById('form-'+cat).classList.remove('visible');
+}
+
+// ── TEAM SELECTION ────────────────────────────────
+function selTeam(e,cat,t){
+  e.stopPropagation();
+  catTeam[cat]=t;
+  const tog=document.getElementById('tog-'+cat);
+  tog.children[0].className='tt'+(t==='a'?' ta':'');
+  tog.children[1].className='tt'+(t==='b'?' tb':'');
+  renderCat(cat); // re-render filtered list
+}
+
+// ── ROSTER ────────────────────────────────────────
+function addPlayer(cat){
+  const nameEl=document.getElementById('inp-'+cat);
+  const lblEl=document.getElementById('lbl-'+cat);
+  const name=nameEl.value.trim();if(!name)return;
+  const label=lblEl?lblEl.value.trim():'';
+  roster[cat].push({name,team:catTeam[cat],label});
+  nameEl.value='';if(lblEl)lblEl.value='';
+  renderCat(cat);renderBench();save();
+  nameEl.focus();
+}
+
+function removeFromRoster(cat,idx){
+  const sp=roster[cat][idx];
+  // Remove from field too
+  const fp=fieldPlayers.find(p=>p.name===sp.name&&p.cat===cat&&p.team===sp.team);
+  if(fp)removeFromField(fp.id);
+  roster[cat].splice(idx,1);
+  renderCat(cat);renderBench();save();
+}
+
+function updateLabel(cat,idx,val){
+  roster[cat][idx].label=val.trim();
+  // Update on field
+  const sp=roster[cat][idx];
+  const fp=fieldPlayers.find(p=>p.name===sp.name&&p.cat===cat&&p.team===sp.team);
+  if(fp){
+    fp.label=val.trim();
+    const el=document.getElementById('pl_'+fp.id);
+    if(el){
+      const ring=el.querySelector('.pring');
+      if(ring) ring.innerHTML=`<button class="rdot" onclick="removeFromField('${fp.id}')">×</button>${val.trim()?`<span style="pointer-events:none">${val.trim()}</span>`:''}`;
+    }
+  }
+  save();
+}
+
+function renderCat(cat){
+  const body=document.getElementById('pl-'+cat);
+  body.innerHTML='';
+  const activeT=catTeam[cat];
+  // Only show players of the active team
+  roster[cat].forEach((sp,i)=>{
+    if(sp.team!==activeT)return;
+    const fp=fieldPlayers.find(p=>p.name===sp.name&&p.cat===cat&&p.team===sp.team);
+    const cls=fp?(fp.team==='a'?'on-a':'on-b'):'';
+    const chip=document.createElement('div');
+    chip.className='pchip '+cls;
+    chip.innerHTML=`
+      <div class="pc-dot" style="background:${COLORS[sp.team]}"></div>
+      <span class="pc-name">${sp.name}</span>
+      <input class="pc-lbl" value="${sp.label||''}" placeholder="Kreis" maxlength="4"
+        onclick="event.stopPropagation()"
+        onchange="updateLabel('${cat}',${i},this.value)"
+        onkeydown="if(event.key==='Enter'){updateLabel('${cat}',${i},this.value);this.blur();}event.stopPropagation();">
+      <button class="pc-del" onclick="event.stopPropagation();removeFromRoster('${cat}',${i})">×</button>
+    `;
+    chip.addEventListener('click',e=>{
+      if(e.target.classList.contains('pc-del')||e.target.classList.contains('pc-lbl'))return;
+      if(fp)removeFromField(fp.id);
+      else addToField(sp.name,cat,sp.team,sp.label||'');
+    });
+    body.appendChild(chip);
+  });
+}
+
+// ── FIELD PLAYERS ─────────────────────────────────
+function addToField(name,cat,team,label){
+  const used=fieldPlayers.filter(p=>p.cat===cat&&p.team===team).length;
+  const base=DEF_XY[cat][team];
+  const x=Math.max(3,Math.min(97,base[0]+Math.random()*6-3));
+  const y=Math.max(3,Math.min(97,base[1]+used*10-5+Math.random()*4-2));
+  const p={id:'p'+(++idCtr),name,cat,team,label:label||'',x,y};
+  fieldPlayers.push(p);renderPlayerEl(p);
+  CATS.forEach(c=>renderCat(c));renderBench();save();
+}
+
+function removeFromField(id){
+  const p=fieldPlayers.find(pl=>pl.id===id);
+  fieldPlayers=fieldPlayers.filter(pl=>pl.id!==id);
+  document.getElementById('pl_'+id)?.remove();
+  CATS.forEach(c=>renderCat(c));renderBench();save();
+}
+
+function renderPlayerEl(p){
+  const el=document.createElement('div');
+  el.className='player';el.id='pl_'+p.id;
+  el.style.left=p.x+'%';el.style.top=p.y+'%';
+  el.innerHTML=`<div class="pring" style="background:${COLORS[p.team]}"><button class="rdot" onclick="removeFromField('${p.id}')">×</button>${p.label?`<span style="pointer-events:none">${p.label}</span>`:''}</div><div class="pname">${p.name}</div>`;
+  // Double-click (desktop) or long-press (mobile) to rename
+  el.addEventListener('dblclick',e=>{
+    if(e.target.classList.contains('rdot'))return;
+    e.stopPropagation();openRename(p.id);
+  });
+  let renLong;
+  el.addEventListener('touchstart',e=>{
+    if(e.target.classList.contains('rdot'))return;
+    renLong=setTimeout(()=>{e.stopPropagation();openRename(p.id);},600);
+  },{passive:true});
+  el.addEventListener('touchend',()=>clearTimeout(renLong));
+  el.addEventListener('touchmove',()=>clearTimeout(renLong));
+  layer.appendChild(el);
+  // Drag
+  const drag=(cx,cy)=>{
+    const r=layer.getBoundingClientRect();
+    p.x=Math.max(2,Math.min(98,(cx-r.left)/r.width*100));
+    p.y=Math.max(2,Math.min(98,(cy-r.top)/r.height*100));
+    el.style.left=p.x+'%';el.style.top=p.y+'%';save();
+  };
+  el.addEventListener('mousedown',e=>{
+    if(e.target.classList.contains('rdot')||drawMode!=='move')return;
+    e.preventDefault();
+    const mv=e2=>drag(e2.clientX,e2.clientY);
+    const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);};
+    document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+  });
+  el.addEventListener('touchstart',e=>{
+    if(e.target.classList.contains('rdot')||drawMode!=='move')return;
+    e.preventDefault();
+    const mv=e2=>{const t=e2.touches[0];drag(t.clientX,t.clientY);};
+    const up=()=>{document.removeEventListener('touchmove',mv);document.removeEventListener('touchend',up);};
+    document.addEventListener('touchmove',mv,{passive:false});document.addEventListener('touchend',up);
+  });
+}
+
+// ── BENCH ─────────────────────────────────────────
+function toggleBench(){
+  const b=document.getElementById('bench');
+  b.classList.toggle('expanded');
+  document.getElementById('bench-arrow').textContent=b.classList.contains('expanded')?'⬇':'⬆';
+}
+function renderBench(){
+  const list=document.getElementById('bench-list');list.innerHTML='';
+  const bench=[];
+  CATS.forEach(cat=>{
+    roster[cat].forEach((sp,i)=>{
+      if(sp.team!=='a'){return;}
+      const onField=fieldPlayers.find(p=>p.name===sp.name&&p.cat===cat&&p.team==='a');
+      if(!onField)bench.push({...sp,cat,idx:i});
+    });
+  });
+  document.getElementById('bench-cnt').textContent=bench.length?`(${bench.length})`:'';
+  if(!bench.length){list.innerHTML='<span class="bench-empty">Alle auf dem Feld</span>';return;}
+  bench.forEach(sp=>{
+    const chip=document.createElement('div');chip.className='bchip';
+    chip.innerHTML=`<div class="bchip-dot"></div><span>${sp.name}${sp.label?` <span style="opacity:.6;font-size:9px">${sp.label}</span>`:''}</span>`;
+    chip.onclick=()=>{addToField(sp.name,sp.cat,sp.team,sp.label||'');};
+    list.appendChild(chip);
+  });
+}
+
+// ── DRAW ──────────────────────────────────────────
+// setMode defined above in mobile section
+function getCoords(e){
+  const r=drawSvg.getBoundingClientRect();
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  return{x:(cx-r.left)/r.width*100,y:(cy-r.top)/r.height*100};
+}
+layer.addEventListener('click',e=>{
+  if(drawMode==='move'||e.target.classList.contains('rdot'))return;
+  const{x,y}=getCoords(e);
+  if(!drawStart){
+    drawStart={x,y};
+    startDot.setAttribute('cx',x);startDot.setAttribute('cy',y);startDot.setAttribute('display','');
+    prevLn.setAttribute('x1',x);prevLn.setAttribute('y1',y);prevLn.setAttribute('x2',x);prevLn.setAttribute('y2',y);
+    prevLn.setAttribute('display','');
+    drawHint.textContent='Zweiten Punkt anklicken  •  ESC = Abbrechen';
+    drawHint.style.display='block';
+  } else {
+    lines.push({type:drawMode,x1:drawStart.x,y1:drawStart.y,x2:x,y2:y});
+    redrawLines();save();
+    drawStart=null;prevLn.setAttribute('display','none');startDot.setAttribute('display','none');
+    drawHint.style.display='none';
+  }
+});
+layer.addEventListener('mousemove',e=>{
+  if(drawMode==='move'||!drawStart)return;
+  const{x,y}=getCoords(e);
+  prevLn.setAttribute('x2',x);prevLn.setAttribute('y2',y);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drawStart){
+    drawStart=null;prevLn.setAttribute('display','none');startDot.setAttribute('display','none');drawHint.style.display='none';
+  }
+});
+function redrawLines(){
+  const ns='http://www.w3.org/2000/svg';linesG.innerHTML='';
+  lines.forEach(ln=>{
+    const isP=ln.type==='pass';
+    const line=document.createElementNS(ns,'line');
+    line.setAttribute('x1',ln.x1);line.setAttribute('y1',ln.y1);
+    line.setAttribute('x2',ln.x2);line.setAttribute('y2',ln.y2);
+    line.setAttribute('stroke',isP?'#facc15':'#38bdf8');
+    line.setAttribute('stroke-width','1.3');
+    line.setAttribute('stroke-linecap','round');
+    line.setAttribute('fill','none');
+    if(!isP)line.setAttribute('stroke-dasharray','3,1.5');
+    line.setAttribute('marker-end',isP?'url(#ap)':'url(#ar)');
+    linesG.appendChild(line);
+  });
+}
+function undoLine(){lines.pop();redrawLines();save();}
+function clearLines(){lines=[];redrawLines();save();}
+
+// ── SCENES ────────────────────────────────────────
+function saveScene(){
+  scenes.push({fp:JSON.parse(JSON.stringify(fieldPlayers)),ln:JSON.parse(JSON.stringify(lines)),name:'Szene '+(scenes.length+1)});
+  activeScene=scenes.length-1;renderSceneNav();
+  saveScenes();
+}
+function saveScenes(){
+  try{localStorage.setItem('cb10_scenes',JSON.stringify(scenes));localStorage.setItem('cb10_activeScene',String(activeScene));}catch(e){}
+  if(minimapVisible)drawMinimap();
+}
+function loadScene(i){
+  if(i<0||i>=scenes.length)return;
+  activeScene=i;layer.innerHTML='';
+  fieldPlayers=JSON.parse(JSON.stringify(scenes[i].fp));
+  lines=JSON.parse(JSON.stringify(scenes[i].ln));
+  fieldPlayers.forEach(p=>renderPlayerEl(p));
+  redrawLines();CATS.forEach(c=>renderCat(c));renderBench();
+  renderSceneNav();
+}
+function prevScene(){loadScene(activeScene-1);}
+function nextScene(){loadScene(activeScene+1);}
+function renderSceneNav(){
+  const nav=document.getElementById('snav');nav.innerHTML='';
+  if(!scenes.length){nav.innerHTML='<span style="font-size:9px;color:var(--mu)">Keine Szenen</span>';return;}
+  scenes.forEach((s,i)=>{
+    const wrap=document.createElement('div');
+    wrap.className='sb'+(i===activeScene?' s-active':'');
+    wrap.style.cssText='display:flex;align-items:center;gap:3px;';
+
+    const lbl=document.createElement('input');
+    lbl.className='sb-name-inp';
+    lbl.value=s.name||('Szene '+(i+1));
+    lbl.title='Name bearbeiten';
+    lbl.addEventListener('click',e=>e.stopPropagation());
+    lbl.addEventListener('change',e=>{scenes[i].name=e.target.value.trim()||('Szene '+(i+1));saveScenes();});
+    lbl.addEventListener('keydown',e=>{if(e.key==='Enter')lbl.blur();e.stopPropagation();});
+
+    const load=document.createElement('button');
+    load.className='sb-load';load.textContent='▶';load.title='Szene laden';
+    load.onclick=()=>loadScene(i);
+
+    const del=document.createElement('button');
+    del.className='sb-del';del.textContent='×';del.title='Szene löschen';
+    del.onclick=(e)=>deleteScene(e,i);
+
+    wrap.appendChild(load);wrap.appendChild(lbl);wrap.appendChild(del);
+    nav.appendChild(wrap);
+  });
+}
+function deleteScene(e,i){
+  e.stopPropagation();
+  scenes.splice(i,1);
+  if(activeScene>=scenes.length)activeScene=scenes.length-1;
+  if(activeScene>=0)loadScene(activeScene);
+  else renderSceneNav();
+  saveScenes();
+}
+function clearScenes(){if(!confirm('Alle Szenen löschen?'))return;scenes=[];activeScene=-1;renderSceneNav();saveScenes();}
+let playTimer=null;
+function playAll(){
+  if(!scenes.length)return;
+  if(playTimer){clearTimeout(playTimer);playTimer=null;return;}
+  let i=0;const go=()=>{loadScene(i);i++;if(i<scenes.length)playTimer=setTimeout(go,800);else playTimer=null;};go();
+}
+
+// ── RECORDING ─────────────────────────────────────
+function toggleRec(){
+  if(!recording){
+    recording=true;recFrames=[];
+    document.getElementById('rec-ind').style.display='flex';
+    document.getElementById('rec-btn').classList.add('r-active');
+    document.getElementById('rec-btn').textContent='⏹ Stopp';
+    recInterval=setInterval(()=>recFrames.push({fp:JSON.parse(JSON.stringify(fieldPlayers)),ln:JSON.parse(JSON.stringify(lines))}),600);
+  } else {
+    recording=false;clearInterval(recInterval);
+    document.getElementById('rec-ind').style.display='none';
+    document.getElementById('rec-btn').classList.remove('r-active');
+    document.getElementById('rec-btn').textContent='⏺ Aufnahme';
+    if(recFrames.length<2){alert('Zu kurze Aufnahme.');recFrames=[];return;}
+    recFrames.forEach((f,i)=>{f.name='Aufnahme '+(i+1);scenes.push(f);});activeScene=0;renderSceneNav();saveScenes();
+    alert(`✅ ${recFrames.length} Szenen gespeichert! ▶▶ zum Abspielen.`);recFrames=[];
+  }
+}
+
+// ── RESET / CLEAR ─────────────────────────────────
+function resetPos(){
+  fieldPlayers.forEach(p=>{
+    const b=DEF_XY[p.cat][p.team];p.x=b[0];p.y=b[1];
+    const el=document.getElementById('pl_'+p.id);if(el){el.style.left=p.x+'%';el.style.top=p.y+'%';}
+  });save();
+}
+function clearField(){
+  if(!confirm('Alle Spieler vom Feld entfernen?'))return;
+  fieldPlayers=[];layer.innerHTML='';
+  CATS.forEach(c=>renderCat(c));renderBench();save();
+}
+
+// ── BALL ──────────────────────────────────────────
+const ball=document.getElementById('ball');
+ball.addEventListener('mousedown',e=>{
+  e.preventDefault();e.stopPropagation();
+  const mv=e2=>{
+    const r=fsw.getBoundingClientRect();
+    const x=Math.max(1,Math.min(99,(e2.clientX-r.left)/r.width*100));
+    const y=Math.max(1,Math.min(99,(e2.clientY-r.top)/r.height*100));
+    ball.style.left=x+'%';ball.style.top=y+'%';
+  };
+  const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);};
+  document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up);
+});
+ball.addEventListener('touchstart',e=>{
+  e.preventDefault();e.stopPropagation();
+  const mv=e2=>{
+    const t=e2.touches[0];const r=fsw.getBoundingClientRect();
+    ball.style.left=Math.max(1,Math.min(99,(t.clientX-r.left)/r.width*100))+'%';
+    ball.style.top=Math.max(1,Math.min(99,(t.clientY-r.top)/r.height*100))+'%';
+  };
+  const up=()=>{document.removeEventListener('touchmove',mv);document.removeEventListener('touchend',up);};
+  document.addEventListener('touchmove',mv,{passive:false});document.addEventListener('touchend',up);
+});
+
+// ── ORIENTATION ───────────────────────────────────
+let landscape = true;
+function toggleOrientation(){
+  landscape = !landscape;
+  const fsw = document.getElementById('fsw');
+  if(landscape){
+    fsw.style.aspectRatio = '105/68';
+    fsw.style.height = '100%';
+    fsw.style.width = 'auto';
+  } else {
+    fsw.style.aspectRatio = '68/105';
+    fsw.style.height = '100%';
+    fsw.style.width = 'auto';
+  }
+}
+
+// ── MINIMAP ────────────────────────────────────────
+let minimapVisible = false;
+function toggleMinimap(){
+  minimapVisible = !minimapVisible;
+  document.getElementById('minimap').style.display = minimapVisible ? 'block' : 'none';
+  if(minimapVisible) drawMinimap();
+}
+function drawMinimap(){
+  if(!minimapVisible) return;
+  const canvas = document.getElementById('minimap-canvas');
+  const mm = document.getElementById('minimap');
+  canvas.width = mm.offsetWidth;
+  canvas.height = mm.offsetHeight;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  // Field background
+  ctx.fillStyle = '#2a6035';
+  ctx.fillRect(0,0,W,H);
+  // Lines
+  ctx.strokeStyle = 'rgba(255,255,255,.5)';
+  ctx.lineWidth = .5;
+  ctx.strokeRect(W*.024,H*.037,W*.952,H*.926);
+  ctx.beginPath();ctx.moveTo(W*.5,H*.037);ctx.lineTo(W*.5,H*.963);ctx.stroke();
+  ctx.beginPath();ctx.arc(W*.5,H*.5,W*.087,0,Math.PI*2);ctx.stroke();
+  // Players
+  fieldPlayers.forEach(p=>{
+    ctx.fillStyle = p.team==='a'?'#3b82f6':'#ef4444';
+    ctx.beginPath();ctx.arc(p.x/100*W,p.y/100*H,3,0,Math.PI*2);ctx.fill();
+  });
+  // Draw lines
+  lines.forEach(ln=>{
+    ctx.strokeStyle = ln.type==='pass'?'#facc15':'#38bdf8';
+    ctx.lineWidth = .8;
+    ctx.setLineDash(ln.type==='pass'?[]:[3,2]);
+    ctx.beginPath();ctx.moveTo(ln.x1/100*W,ln.y1/100*H);ctx.lineTo(ln.x2/100*W,ln.y2/100*H);ctx.stroke();
+    ctx.setLineDash([]);
+  });
+  requestAnimationFrame(drawMinimap);
+}
+
+// ── LINE STYLES ────────────────────────────────────
+let passStyle = 'solid';
+let runStyle = 'wavy';
+function setPassStyle(s){
+  passStyle=s;
+  document.querySelectorAll('[id^="ps-"]').forEach(el=>el.classList.remove('active'));
+  document.getElementById('ps-'+s)?.classList.add('active');
+}
+function setRunStyle(s){
+  runStyle=s;
+  document.querySelectorAll('[id^="rs-"]').forEach(el=>el.classList.remove('active'));
+  document.getElementById('rs-'+s)?.classList.add('active');
+}
+function getLineDash(type){
+  if(type==='pass') return passStyle==='dashed'?[3,2]:[];
+  if(type==='run'){
+    if(runStyle==='dashed') return [3,2];
+    if(runStyle==='solid') return [];
+    return null; // wavy handled separately
+  }
+  return [];
+}
+
+// Override redrawLines to support new styles
+function redrawLines(){
+  const ns='http://www.w3.org/2000/svg';
+  linesG.innerHTML='';
+  lines.forEach(ln=>{
+    const isP=ln.type==='pass';
+    const color=isP?'#facc15':'#38bdf8';
+    const style=isP?passStyle:runStyle;
+
+    if(!isP && style==='wavy'){
+      // Draw wavy path
+      const path=document.createElementNS(ns,'path');
+      const dx=ln.x2-ln.x1, dy=ln.y2-ln.y1;
+      const len=Math.sqrt(dx*dx+dy*dy);
+      const nx=-dy/len*2, ny=dx/len*2;
+      const steps=Math.max(2,Math.floor(len/8));
+      let d=`M${ln.x1},${ln.y1}`;
+      for(let i=0;i<steps;i++){
+        const t=(i+.5)/steps;
+        const cx=ln.x1+dx*t+(i%2?1:-1)*nx;
+        const cy=ln.y1+dy*t+(i%2?1:-1)*ny;
+        const ex=ln.x1+dx*(i+1)/steps;
+        const ey=ln.y1+dy*(i+1)/steps;
+        d+=` Q${cx},${cy} ${ex},${ey}`;
+      }
+      path.setAttribute('d',d);
+      path.setAttribute('stroke',color);path.setAttribute('stroke-width','1.3');
+      path.setAttribute('fill','none');path.setAttribute('stroke-linecap','round');
+      path.setAttribute('marker-end','url(#ar)');
+      linesG.appendChild(path);
+    } else {
+      const line=document.createElementNS(ns,'line');
+      line.setAttribute('x1',ln.x1);line.setAttribute('y1',ln.y1);
+      line.setAttribute('x2',ln.x2);line.setAttribute('y2',ln.y2);
+      line.setAttribute('stroke',color);line.setAttribute('stroke-width','1.3');
+      line.setAttribute('stroke-linecap','round');line.setAttribute('fill','none');
+      if(style==='dashed') line.setAttribute('stroke-dasharray','3,2');
+      line.setAttribute('marker-end',isP?'url(#ap)':'url(#ar)');
+      linesG.appendChild(line);
+    }
+  });
+}
+
+// ── RENAME PLAYER ─────────────────────────────────
+let renameTarget = null;
+function openRename(id){
+  renameTarget = id;
+  const p = fieldPlayers.find(pl=>pl.id===id);
+  if(!p) return;
+  document.getElementById('rename-inp').value = p.name;
+  document.getElementById('rename-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('rename-inp').select(),50);
+}
+function closeRename(){
+  document.getElementById('rename-overlay').classList.remove('open');
+  renameTarget = null;
+}
+function confirmRename(){
+  if(!renameTarget) return;
+  const val = document.getElementById('rename-inp').value.trim();
+  if(!val){closeRename();return;}
+  const p = fieldPlayers.find(pl=>pl.id===renameTarget);
+  if(p){
+    p.name = val;
+    const el = document.getElementById('pl_'+p.id);
+    if(el){const pn=el.querySelector('.pname');if(pn)pn.textContent=val;}
+    save();
+  }
+  closeRename();
+}
+// rename overlay listener set in init
+
+// ── SLIDESHOW WITH ANIMATION ───────────────────────
+function playAll(){
+  if(!scenes.length)return;
+  if(playTimer){
+    clearTimeout(playTimer);playTimer=null;
+    document.querySelectorAll('.player').forEach(el=>el.classList.remove('animating'));
+    return;
+  }
+  let i=0;
+  const go=()=>{
+    const dsvg=document.getElementById('draw-svg');
+    dsvg.classList.add('fade');
+    setTimeout(()=>{
+      loadScene(i);
+      // Add animation class after render
+      requestAnimationFrame(()=>{
+        document.querySelectorAll('.player').forEach(el=>el.classList.add('animating'));
+      });
+      dsvg.classList.remove('fade');
+      i++;
+      if(i<scenes.length) playTimer=setTimeout(go,1000);
+      else {
+        playTimer=null;
+        setTimeout(()=>{
+          document.querySelectorAll('.player').forEach(el=>el.classList.remove('animating'));
+        },600);
+      }
+    },200);
+  };go();
+}
+
+// ── MOBILE DETECTION ──────────────────────────────
+function isMobile(){return window.innerWidth<=768||('ontouchstart' in window);}
+function setupMobileBar(){
+  const bar=document.getElementById('mobile-bar');
+  if(isMobile()){
+    bar.style.display='flex';
+    // On very small screens, switch field to portrait
+    if(window.innerWidth<=480&&landscape){
+      landscape=false;
+      const fsw=document.getElementById('fsw');
+      fsw.style.aspectRatio='68/105';
+    }
+  } else {
+    bar.style.display='none';
+  }
+}
+window.addEventListener('resize',setupMobileBar);
+
+// Sync mobile bar mode buttons
+const origSetMode=setMode;
+// patch setMode to also update mobile bar
+function setMode(m){
+  drawMode=m;drawStart=null;
+  prevLn.setAttribute('display','none');startDot.setAttribute('display','none');
+  drawHint.style.display='none';
+  document.getElementById('mode-move').classList.toggle('m-active',m==='move');
+  document.getElementById('mode-pass').classList.toggle('m-active',m==='pass');
+  document.getElementById('mode-run').classList.toggle('m-active',m==='run');
+  ['mb-move','mb-pass','mb-run'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.style.background=id.endsWith(m)?'rgba(245,158,11,.15)':'';
+  });
+  fsw.className=m!=='move'?'m-'+m:'';
+}
+
+// ── INIT ──────────────────────────────────────────
+loadData();
+setupMobileBar();
+
+// Attach overlay listeners after DOM ready
+const renOverlay = document.getElementById('rename-overlay');
+if(renOverlay){
+  renOverlay.addEventListener('click',e=>{
+    if(e.target===renOverlay)closeRename();
+  });
+}
+</script>
+</body>
+</html>
